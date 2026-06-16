@@ -1556,7 +1556,6 @@ export function createCar(parent, {
   engineGroup.name = "engine";
   car.add(engineGroup);
 
-  // 16.1  V12 engine block (simplified but proportionally correct)
   {
     // Block centre
     bx(0.72, 0.28, 0.52, engineMat,
@@ -1615,8 +1614,6 @@ export function createCar(parent, {
       }
     });
   }
-
-  // 16.2  Engine ancillaries
   {
     // Oil filler cap
     cyl(0.030, 0.030, 0.03, 12, aluminiumMat,
@@ -1645,11 +1642,6 @@ export function createCar(parent, {
     cyl(0.08, 0.08, 0.28, 12, aluminiumMat,
       -1.75, 0.66, -0.38, 0, 0, 0, engineGroup);
   }
-
-  /* ============================================================
-   * SECTION 17 — WHEELS (20" front / 21" rear, 5-twin-spoke)
-   * ==========================================================*/
-
   const wheels    = [];
   const tireMeshes = [];
 
@@ -1671,8 +1663,6 @@ export function createCar(parent, {
     const TW  = front ? 0.260 : 0.330;   // tyre width
     const RR  = TR - 0.095;              // rim radius
     const outSide = z > 0 ? 1 : -1;     // which side faces out
-
-    // ------ 17.1  Tyre body (segmented for realism) ---------------
 
     // Outer tread ring
     const tyreTread = new THREE.Mesh(
@@ -1717,7 +1707,6 @@ export function createCar(parent, {
       wGroup.add(textRing);
     });
 
-    // ------ 17.2  Brake disc (drilled + slotted) ------------------
 
     const discZ = outSide * -(TW / 2 - 0.055);
     const disc = new THREE.Mesh(
@@ -1762,7 +1751,6 @@ export function createCar(parent, {
       0, 0, discZ - outSide * 0.035,
       Math.PI / 2, 0, 0, wGroup);
 
-    // ------ 17.3  Brembo caliper (6-piston) ----------------------
 
     const calG = new THREE.Group();
     calG.position.set(0, RR - 0.05, discZ + outSide * 0.035);
@@ -1787,7 +1775,6 @@ export function createCar(parent, {
       color: accentColor, roughness: 0.3, ...em(accentColor, 0.6),
     }), -0.002, 0.065, 0, 0, 0, 0, calG);
 
-    // ------ 17.4  Rim (5-twin-spoke forged alloy) -----------------
 
     const rimZ = outSide * (TW / 2 - 0.040);
 
@@ -1809,8 +1796,6 @@ export function createCar(parent, {
       bead.position.z  = dir * (TW / 2 - 0.012);
       wGroup.add(bead);
     });
-
-    // Spoke face disc (solid inner)
     const rimFace = new THREE.Mesh(
       new THREE.CylinderGeometry(RR - 0.015, RR - 0.015, 0.025, 36),
       rimMat
@@ -1818,8 +1803,6 @@ export function createCar(parent, {
     rimFace.rotation.x = Math.PI / 2;
     rimFace.position.z  = rimZ;
     wGroup.add(rimFace);
-
-    // 5-twin-spoke design (10 individual spoke arms)
     const SPOKES = 5;
     for (let i = 0; i < SPOKES; i++) {
       const ang = (i / SPOKES) * Math.PI * 2;
@@ -1903,7 +1886,6 @@ export function createCar(parent, {
       0, -(RR + 0.002), rimZ,
       0, 0, 0, wGroup);
 
-    // ------ 17.5  Wheel spacers / hub bolts -----------------------
     for (let b = 0; b < 5; b++) {
       const bang = (b / 5) * Math.PI * 2;
       const boltR = 0.06;
@@ -1914,38 +1896,26 @@ export function createCar(parent, {
     }
   });
 
-  /* ============================================================
-   * SECTION 18 — AMBIENT & ACCENT LIGHTING
-   * ==========================================================*/
 
-  // 18.1  Under-glow (colour-matched to body)
   const underLight = new THREE.PointLight(bodyColor, lightsOn ? 1.2 : 0, 7, 2.2);
   underLight.position.set(0, -0.12, 0);
   car.add(underLight);
 
-  // 18.2  Rear under-glow (static red)
   const rearGlow = new THREE.PointLight(0xff1500, lightsOn ? 0.8 : 0, 3, 2.5);
   rearGlow.position.set(-2.0, 0.08, 0);
   car.add(rearGlow);
 
-  // 18.3  Cabin ambient fill
   const cabinFill = new THREE.PointLight(accentColor, 0.30, 2.8, 2.5);
   cabinFill.position.set(0.20, 0.85, 0);
   car.add(cabinFill);
 
-  // 18.4  Engine bay glow (heat orange)
   const engineGlow = new THREE.PointLight(0xff6600, 0.50, 2.5, 2.0);
   engineGlow.position.set(-1.42, 0.75, 0);
   car.add(engineGlow);
 
-  // 18.5  Exhaust heat shimmer light
   const exhaustGlow = new THREE.PointLight(0xff3300, lightsOn ? 0.6 : 0.1, 1.8, 2.5);
   exhaustGlow.position.set(-2.50, 0.28, 0);
   car.add(exhaustGlow);
-
-  /* ============================================================
-   * SECTION 19 — CONTACT SHADOW & GROUND PLANE
-   * ==========================================================*/
 
   {
     // Soft contact shadow blob
@@ -1977,9 +1947,6 @@ export function createCar(parent, {
     });
   }
 
-  /* ============================================================
-   * SECTION 20 — ANTENNA & MISC EXTERNAL DETAILS
-   * ==========================================================*/
 
   {
     // Rear shark-fin antenna
@@ -2035,9 +2002,6 @@ export function createCar(parent, {
       0, 0, 0, Math.PI / 2, 0, 0, fuelCapG);
   }
 
-  /* ============================================================
-   * SECTION 21 — SUSPENSION GEOMETRY (visible lower arms)
-   * ==========================================================*/
 
   wheelConfig.forEach(({ x, z, front }) => {
     const suspG = new THREE.Group();
@@ -2113,24 +2077,12 @@ export function createCar(parent, {
       x, 0.28, z * 0.93, 0, 0, 0, suspG);
   });
 
-  /* ============================================================
-   * SECTION 22 — UPDATE LOOP & DISPOSE
-   * ==========================================================*/
-
   let time = 0;
 
   // Per-wheel spin rate (can be overridden externally)
   const wheelSpinRate = { FL: 0, FR: 0, RL: 0, RR: 0 };
 
-  /**
-   * Call each frame with delta-time in seconds.
-   * @param {number} dt
-   * @param {object} [state]   Optional external state
-   * @param {number} [state.speed]        m/s — drives wheel spin
-   * @param {number} [state.steerAngle]   radians — front wheel steer
-   * @param {boolean}[state.lightsOn]
-   * @param {boolean}[state.braking]      brakes applied → red glow
-   */
+
   const update = (dt = 0.016, state = {}) => {
     time += dt;
 
@@ -2141,21 +2093,16 @@ export function createCar(parent, {
     wheels.forEach((wg) => {
       wg.rotation.z -= spinPerSec * dt * Math.PI * 2;
     });
-
-    // --- 22.2  Steering input (front wheels) ---
     if (state.steerAngle !== undefined) {
       wheels[0].rotation.y = state.steerAngle;  // FR
       wheels[1].rotation.y = state.steerAngle;  // FL
     }
-
-    // --- 22.3  Headlight toggle ---
     const lOn = state.lightsOn ?? lightsOn;
     headlights.forEach((l) => {
       if (l instanceof THREE.PointLight) l.intensity = lOn ? 3.0 : 0;
       if (l instanceof THREE.SpotLight)  l.intensity = lOn ? 4.0 : 0;
     });
 
-    // --- 22.4  Brake glow ---
     if (state.braking) {
       taillightMeshes.forEach((m) => {
         m.material.emissiveIntensity = 8.0;
@@ -2167,18 +2114,13 @@ export function createCar(parent, {
       });
     }
 
-    // --- 22.5  Under-glow pulse (subtle) ---
     underLight.intensity = (lOn ? 1.2 : 0) + Math.sin(time * 1.8) * 0.15;
 
-    // --- 22.6  Exhaust heat flicker ---
     exhaustGlow.intensity = 0.5 + Math.sin(time * 14.0) * 0.15
       + Math.sin(time * 7.3) * 0.10;
 
-    // --- 22.7  Engine bay breathing light (simulates valve timing) ---
     engineGlow.intensity = 0.45 + Math.sin(time * 26.0) * 0.12;
 
-    // --- 22.8  Active wing deploy simulation ---
-    // (speed > 30 m/s ≈ 108 km/h → wing raises)
     const wingDeploy = THREE.MathUtils.clamp((speed - 20) / 20, 0, 1);
     wingGroup.rotation.x = wingDeploy * 0.18;  // max ~10° AoA
   };
@@ -2193,9 +2135,6 @@ export function createCar(parent, {
     parent.remove(car);
   };
 
-  /* ============================================================
-   * SECTION 23 — PUBLIC API
-   * ==========================================================*/
 
   return {
     car,
