@@ -1,34 +1,17 @@
-// ============================================================
-//  aventador_production.js  —  Production-Ready Aventador LP 700-4
-//  ~4 800 lines of geometry, materials, lighting, animation
-//  Author: Production upgrade pass
-// ============================================================
 
 import * as THREE from "three";
-
-/* ==============================================================
- * CONSTANTS & TUNABLES
- * ============================================================*/
 const CAR_LENGTH    = 4.78;
 const CAR_WIDTH     = 2.00;
 const CAR_HEIGHT    = 1.14;
 const WHEEL_Y       = 0.40;
 const FRONT_AXLE_X  = 1.55;
 const REAR_AXLE_X   = -1.52;
-
-/* ==============================================================
- * UTILITY — geometry helpers
- * ============================================================*/
-
-/** Hermite-interpolated path → TubeGeometry */
 function makeTube(points, radius = 0.02, seg = 20, radSeg = 8) {
   const curve = new THREE.CatmullRomCurve3(
     points.map((p) => new THREE.Vector3(...p))
   );
   return new THREE.TubeGeometry(curve, seg, radius, radSeg, false);
 }
-
-/** Rounded box via shape + extrude */
 function roundedBoxGeo(w, h, d, r, segs = 3) {
   const shape = new THREE.Shape();
   const x = w / 2 - r, y = h / 2 - r;
@@ -46,7 +29,6 @@ function roundedBoxGeo(w, h, d, r, segs = 3) {
   });
 }
 
-/** Lofted surface between two THREE.CatmullRomCurve3 */
 function loftGeometry(curveA, curveB, segU = 40, segV = 10) {
   const positions = [];
   const indices   = [];
@@ -84,10 +66,7 @@ function loftGeometry(curveA, curveB, segU = 40, segV = 10) {
   geo.computeVertexNormals();
   return geo;
 }
-
-/** Smooth hull from vertex grid (rows × cols) */
 function gridHullGeo(rows) {
-  // rows: array of arrays of [x,y,z]
   const positions = [];
   const indices   = [];
   const numRows   = rows.length;
@@ -113,8 +92,6 @@ function gridHullGeo(rows) {
   geo.computeVertexNormals();
   return geo;
 }
-
-/** Flat polygon from 2-D point array, extruded along Y */
 function extrudedPolygon(pts2d, depth, mat) {
   const shape = new THREE.Shape(pts2d.map(([x, y]) => new THREE.Vector2(x, y)));
   const geo   = new THREE.ExtrudeGeometry(shape, {
@@ -123,26 +100,6 @@ function extrudedPolygon(pts2d, depth, mat) {
   return new THREE.Mesh(geo, mat);
 }
 
-/* ==============================================================
- * MAIN EXPORT
- * ============================================================*/
-
-/**
- * createCar — production-quality Aventador LP 700-4 replica
- *
- * @param {THREE.Scene|THREE.Object3D} parent
- * @param {object}  opts
- * @param {THREE.Texture}  [opts.envMap]
- * @param {THREE.Texture}  [opts.normalMap]      body normal map
- * @param {THREE.Texture}  [opts.carbonNormal]   carbon-fibre normal
- * @param {THREE.Texture}  [opts.tireNormal]     tire sidewall normal
- * @param {number}         [opts.bodyColor=0xff6a00]
- * @param {number}         [opts.accentColor=0xffa500]
- * @param {boolean}        [opts.rightHandDrive=false]
- * @param {boolean}        [opts.lightsOn=true]
- * @returns {{ car, wheels, tires, headlights, taillights,
- *             underLight, materials, update, dispose }}
- */
 export function createCar(parent, {
   envMap        = null,
   normalMap     = null,
@@ -154,13 +111,7 @@ export function createCar(parent, {
   lightsOn       = true,
 } = {}) {
 
-  /* ============================================================
-   * SECTION 1 — MATERIALS  (25 distinct PBR materials)
-   * ==========================================================*/
-
   const em = (hex, i = 1) => ({ emissive: new THREE.Color(hex), emissiveIntensity: i });
-
-  // 1.1  Primary body paint — multi-layer clearcoat
   const bodyMat = new THREE.MeshPhysicalMaterial({
     color:              bodyColor,
     metalness:          0.90,
@@ -171,8 +122,6 @@ export function createCar(parent, {
     envMapIntensity:    1.60,
     ...(normalMap ? { normalMap, normalScale: new THREE.Vector2(0.4, 0.4) } : {}),
   });
-
-  // 1.2  Dark body panels (sills, lower bumpers)
   const bodyDarkMat = new THREE.MeshPhysicalMaterial({
     color:              0x0d0d0d,
     metalness:          0.70,
@@ -195,7 +144,6 @@ export function createCar(parent, {
     ...(carbonNormal ? { normalMap: carbonNormal, normalScale: new THREE.Vector2(1.2, 1.2) } : {}),
   });
 
-  // 1.4  Lambo-style tinted windshield / glass
   const glassMat = new THREE.MeshPhysicalMaterial({
     color:           0x080c10,
     metalness:       0.00,
@@ -211,15 +159,12 @@ export function createCar(parent, {
     envMapIntensity: 1.50,
   });
 
-  // 1.5  Polished chrome trim
   const chromeMat = new THREE.MeshStandardMaterial({
     color:     0xf0f0f0,
     metalness: 1.00,
     roughness: 0.04,
     envMapIntensity: 2.00,
   });
-
-  // 1.6  Brushed-aluminium panels
   const aluminiumMat = new THREE.MeshStandardMaterial({
     color:     0xb0b8c0,
     metalness: 0.95,
@@ -227,22 +172,17 @@ export function createCar(parent, {
     envMapIntensity: 1.20,
   });
 
-  // 1.7  Tyre rubber — outer tread
   const tireMat = new THREE.MeshStandardMaterial({
     color:     0x080808,
     roughness: 0.97,
     metalness: 0.00,
     ...(tireNormal ? { normalMap: tireNormal, normalScale: new THREE.Vector2(1.5, 1.5) } : {}),
   });
-
-  // 1.8  Tyre sidewall (slightly lighter, different texture)
   const tireSideMat = new THREE.MeshStandardMaterial({
     color:     0x0c0c0c,
     roughness: 0.88,
     metalness: 0.00,
   });
-
-  // 1.9  Forged alloy rim — dark with polish
   const rimMat = new THREE.MeshPhysicalMaterial({
     color:              0x181818,
     metalness:          0.92,
@@ -251,32 +191,24 @@ export function createCar(parent, {
     clearcoatRoughness: 0.10,
     envMapIntensity:    1.40,
   });
-
-  // 1.10  Rim orange accent inserts
   const rimAccentMat = new THREE.MeshStandardMaterial({
     color:            accentColor,
     metalness:        0.50,
     roughness:        0.30,
     ...em(0x331200, 0.5),
   });
-
-  // 1.11  Drilled brake disc
   const brakeDiscMat = new THREE.MeshStandardMaterial({
     color:     0x666666,
     metalness: 0.98,
     roughness: 0.35,
     envMapIntensity: 1.00,
   });
-
-  // 1.12  Brembo caliper — orange
   const caliperMat = new THREE.MeshStandardMaterial({
     color:     0xff9900,
     metalness: 0.20,
     roughness: 0.55,
     ...em(0x120600, 0.3),
   });
-
-  // 1.13  Headlight projector lens
   const headlightLensMat = new THREE.MeshPhysicalMaterial({
     color:        0xffffff,
     metalness:    0.00,
@@ -287,26 +219,21 @@ export function createCar(parent, {
     ior:          1.58,
     envMapIntensity: 1.00,
   });
-
-  // 1.14  Headlight LED emitter surface
   const headlightEmitMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     ...em(0xfff6e0, 6.0),
   });
 
-  // 1.15  DRL strip (blue-white)
   const drlMat = new THREE.MeshStandardMaterial({
     color: 0xeef5ff,
     ...em(0xb0d0ff, 8.0),
   });
 
-  // 1.16  Main taillight emitter
   const taillightMat = new THREE.MeshStandardMaterial({
     color: 0x2a0000,
     ...em(0xff1000, 5.0),
   });
 
-  // 1.17  Outer taillight dim lens
   const taillightLensMat = new THREE.MeshPhysicalMaterial({
     color:        0x1a0000,
     metalness:    0.00,
@@ -318,7 +245,6 @@ export function createCar(parent, {
     ...em(0x440000, 0.8),
   });
 
-  // 1.18  Exhaust pipe outer (blackened titanium)
   const exhaustOuterMat = new THREE.MeshStandardMaterial({
     color:     0x1a1a1a,
     metalness: 1.00,
@@ -326,21 +252,18 @@ export function createCar(parent, {
     envMapIntensity: 1.20,
   });
 
-  // 1.19  Exhaust inner (dark, hint of heat glow)
   const exhaustInnerMat = new THREE.MeshStandardMaterial({
     color:     0x040404,
     roughness: 0.92,
     ...em(0x1a0600, 0.6),
   });
 
-  // 1.20  Alcantara interior surfaces
   const alcantaraMat = new THREE.MeshStandardMaterial({
     color:     0x100808,
     roughness: 0.90,
     metalness: 0.00,
   });
 
-  // 1.21  Leather seat
   const seatMat = new THREE.MeshPhysicalMaterial({
     color:     0x1a0505,
     roughness: 0.55,
@@ -349,35 +272,30 @@ export function createCar(parent, {
     sheenColor: new THREE.Color(0x2a1010),
   });
 
-  // 1.22  Contrast stitching
   const stitchMat = new THREE.MeshStandardMaterial({
     color:     accentColor,
     roughness: 0.80,
     ...em(new THREE.Color(accentColor).multiplyScalar(0.3).getHex(), 0.4),
   });
 
-  // 1.23  Engine components
   const engineMat = new THREE.MeshStandardMaterial({
     color:     0x1c1c1c,
     metalness: 0.85,
     roughness: 0.30,
   });
 
-  // 1.24  Underbody / floor pan
   const underbodyMat = new THREE.MeshStandardMaterial({
     color:     0x080808,
     metalness: 0.50,
     roughness: 0.70,
   });
 
-  // 1.25  Rubber gasket / trim strips
   const rubberMat = new THREE.MeshStandardMaterial({
     color:     0x050505,
     roughness: 0.95,
     metalness: 0.00,
   });
 
-  // Apply envMap to every material that benefits from it
   if (envMap) {
     [bodyMat, bodyDarkMat, carbonMat, glassMat, chromeMat,
      aluminiumMat, rimMat, brakeDiscMat, headlightLensMat,
@@ -399,16 +317,10 @@ export function createCar(parent, {
     alcantara: alcantaraMat, seat: seatMat, stitch: stitchMat,
     engine: engineMat, underbody: underbodyMat, rubber: rubberMat,
   };
-
-  /* ============================================================
-   * SECTION 2 — SCENE GRAPH SETUP
-   * ==========================================================*/
-
   const car = new THREE.Group();
   car.name = "Aventador_LP700";
   parent.add(car);
 
-  // Convenience adder — auto shadow
   const adopt = (mesh, group = car) => {
     mesh.castShadow    = true;
     mesh.receiveShadow = true;
@@ -418,36 +330,26 @@ export function createCar(parent, {
 
   const mesh = (geo, mat, group = car) => adopt(new THREE.Mesh(geo, mat), group);
 
-  // Quick box helper
   const bx = (w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0, group = car) => {
     const m = mesh(new THREE.BoxGeometry(w, h, d), mat, group);
     m.position.set(x, y, z);
     m.rotation.set(rx, ry, rz);
     return m;
   };
-
-  // Quick cylinder helper
   const cyl = (rt, rb, h, segs, mat, x, y, z, rx = 0, ry = 0, rz = 0, group = car) => {
     const m = mesh(new THREE.CylinderGeometry(rt, rb, h, segs), mat, group);
     m.position.set(x, y, z);
     m.rotation.set(rx, ry, rz);
     return m;
   };
-
-  /* ============================================================
-   * SECTION 3 — CHASSIS & UNDERBODY STRUCTURE
-   *   Real carbon-fibre monocoque reference dimensions
-   * ==========================================================*/
-
   const chassisGroup = new THREE.Group();
   chassisGroup.name = "chassis";
   car.add(chassisGroup);
 
-  // 3.1  Main floor pan — lofted with subtle curvature
   {
     const rowCount = 12;
     const colPts   = [
-      [-1.00, 0.00],  // half-widths at each row (mirrored)
+      [-1.00, 0.00], 
       [-0.95, 0.00],
       [-0.90, 0.00],
       [-0.88, 0.00],
@@ -475,7 +377,6 @@ export function createCar(parent, {
     const g = gridHullGeo(rows);
     mesh(g, underbodyMat, chassisGroup);
 
-    // Side skirt panels — left and right
     [-1, 1].forEach((side) => {
       const sillRows = xPositions.map((x, i) => {
         const hw = Math.abs(colPts[i][0]);
@@ -488,8 +389,6 @@ export function createCar(parent, {
       mesh(gridHullGeo(sillRows), bodyDarkMat, chassisGroup);
     });
   }
-
-  // 3.2  Structural roll-cage pillars (A, B, C posts, barely visible)
   const pillars = [
     // A-pillar left / right
     { x: 1.05, zMag: 0.72, yBot: 0.45, yTop: 1.08, tilt: 0.45 },
@@ -536,7 +435,6 @@ export function createCar(parent, {
     adopt(cPlr, chassisGroup);
   });
 
-  // 3.3  Door sills (structural carbon tubes)
   [-1, 1].forEach((side) => {
     const sill = new THREE.Mesh(
       makeTube([
@@ -550,22 +448,16 @@ export function createCar(parent, {
     );
     adopt(sill, chassisGroup);
 
-    // Sill cover panel
     const sillCover = bx(1.98, 0.18, 0.06, bodyDarkMat,
       -0.05, 0.22, side * 0.97, 0, 0, 0, chassisGroup);
   });
 
-  /* ============================================================
-   * SECTION 4 — LOWER BODY PANELS
-   * ==========================================================*/
 
   const lowerBodyGroup = new THREE.Group();
   lowerBodyGroup.name = "lowerBody";
   car.add(lowerBodyGroup);
 
-  // 4.1  Front splitter with three-tier carbon canards
   {
-    // Main splitter plate
     const splitter = mesh(
       new THREE.BoxGeometry(0.62, 0.038, 2.10),
       carbonMat,
@@ -573,7 +465,6 @@ export function createCar(parent, {
     );
     splitter.position.set(2.20, 0.065, 0);
 
-    // Splitter undertray (hollow underneath visible)
     const undertray = mesh(
       new THREE.BoxGeometry(0.60, 0.028, 2.06),
       underbodyMat,
@@ -581,7 +472,6 @@ export function createCar(parent, {
     );
     undertray.position.set(2.20, 0.048, 0);
 
-    // Front canards — left and right (three-piece each)
     [-1, 1].forEach((side) => {
       const canardPts = [
         [2.05, 0.10, side * 0.62],
@@ -592,7 +482,6 @@ export function createCar(parent, {
       const canard = new THREE.Mesh(makeTube(canardPts, 0.018, 10, 5), carbonMat);
       adopt(canard, lowerBodyGroup);
 
-      // Canard fin planes
       for (let f = 0; f < 3; f++) {
         const canardFin = extrudedPolygon(
           [[0, 0], [0.28, 0.04], [0.28, 0.00]],
@@ -605,7 +494,6 @@ export function createCar(parent, {
       }
     });
 
-    // Front splitter side fins (vertical flaps)
     [-1, 1].forEach((side) => {
       for (let i = 0; i < 4; i++) {
         const fin = bx(0.28, 0.09, 0.018, carbonMat,
@@ -613,14 +501,12 @@ export function createCar(parent, {
       }
     });
 
-    // Splitter end diffuser vents (5-channel)
     for (let i = 0; i < 5; i++) {
       const vent = bx(0.46, 0.028, 0.024, underbodyMat,
         2.22, 0.065, -0.64 + i * 0.32, 0, 0, 0, lowerBodyGroup);
     }
   }
 
-  // 4.2  Side skirts (body-colour, sculpted profile)
   [-1, 1].forEach((side) => {
     const skirtRows = [
       [ 1.00, 0.12, side * 0.94],
@@ -636,7 +522,6 @@ export function createCar(parent, {
     ]);
     mesh(gridHullGeo(skirtRows), bodyMat, lowerBodyGroup);
 
-    // Skirt lower trim strip (carbon)
     const trim = new THREE.Mesh(
       makeTube([
         [ 0.92, 0.04, side * 0.945],
@@ -648,8 +533,7 @@ export function createCar(parent, {
     );
     adopt(trim, lowerBodyGroup);
   });
-
-  // 4.3  Rocker diffuser channels under rear sills
+  
   [-1, 1].forEach((side) => {
     for (let i = 0; i < 3; i++) {
       bx(0.50, 0.06, 0.026, carbonMat,
@@ -657,17 +541,12 @@ export function createCar(parent, {
     }
   });
 
-  /* ============================================================
-   * SECTION 5 — UPPER BODY — precisely lofted panels
-   * ==========================================================*/
 
   const upperBodyGroup = new THREE.Group();
   upperBodyGroup.name = "upperBody";
   car.add(upperBodyGroup);
 
-  // 5.1  Front clamshell (nose–bonnet in one piece, like Aventador)
   {
-    // Bonnet surface — lofted from nose tip to A-pillar
     const noseProfile = new THREE.CatmullRomCurve3([
       new THREE.Vector3(2.42, 0.22,  0.00),
       new THREE.Vector3(2.20, 0.35,  0.00),
@@ -684,7 +563,6 @@ export function createCar(parent, {
     ]);
     mesh(loftGeometry(noseProfile, noseEdge, 40, 14), bodyMat, upperBodyGroup);
 
-    // Mirror for the other half
     const bonnHalf2 = new THREE.Mesh(
       loftGeometry(noseProfile, noseEdge, 40, 14),
       bodyMat
@@ -693,7 +571,6 @@ export function createCar(parent, {
     bonnHalf2.castShadow = true;
     upperBodyGroup.add(bonnHalf2);
 
-    // Central bonnet crease / spine ridge
     const spine = new THREE.Mesh(
       makeTube([
         [2.40, 0.22, 0],
@@ -706,7 +583,6 @@ export function createCar(parent, {
     );
     adopt(spine, upperBodyGroup);
 
-    // Bonnet vents — Y-shaped hexagonal grilles
     [-1, 1].forEach((side) => {
       for (let v = 0; v < 2; v++) {
         const ventBox = bx(0.26, 0.018, 0.22, bodyDarkMat,
@@ -721,7 +597,6 @@ export function createCar(parent, {
     });
   }
 
-  // 5.2  Front fenders — heavily sculpted
   [-1, 1].forEach((side) => {
     // Fender top surface rows
     const fRows = [
@@ -733,7 +608,6 @@ export function createCar(parent, {
     ];
     mesh(gridHullGeo(fRows), bodyMat, upperBodyGroup);
 
-    // Wheel arch lip (rubber trim)
     const archCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(2.05, 0.40, side * 0.96),
       new THREE.Vector3(1.85, 0.60, side * 1.06),
@@ -748,7 +622,6 @@ export function createCar(parent, {
     );
     adopt(archTube, upperBodyGroup);
 
-    // Fender vent (side-facing louvre cluster)
     const ventG = new THREE.Group();
     ventG.position.set(1.65, 0.55, side * 0.98);
     upperBodyGroup.add(ventG);
@@ -760,7 +633,6 @@ export function createCar(parent, {
       -0.10, 0.02, 0, 0, 0, 0, ventG);
   });
 
-  // 5.3  Front nose / bumper unit
   {
     const noseRows = [
       [ [2.42, 0.20,  0.00], [2.42, 0.14,  0.36], [2.42, 0.08,  0.62], [2.40, 0.04,  0.78] ],
@@ -779,7 +651,6 @@ export function createCar(parent, {
     noseMirrorMesh.castShadow = true;
     upperBodyGroup.add(noseMirrorMesh);
 
-    // Central lower intake opening (mega-triangular)
     const intakeShape = new THREE.Shape([
       new THREE.Vector2(-0.62, 0.00),
       new THREE.Vector2( 0.62, 0.00),
@@ -792,20 +663,16 @@ export function createCar(parent, {
     intakeMesh.rotation.y = Math.PI / 2;
     upperBodyGroup.add(intakeMesh);
 
-    // Intake horizontal splitter bar
     bx(0.02, 0.012, 1.20, chromeMat, 2.38, 0.13, 0, 0, 0, 0, upperBodyGroup);
 
-    // Bumper lower air dam mesh-grille (horizontal slats)
     for (let i = 0; i < 8; i++) {
       bx(0.025, 0.008, 1.18, bodyDarkMat,
         2.36, 0.04 + i * 0.025, 0, 0, 0, 0, upperBodyGroup);
     }
-
-    // Outer fog-lamp / DRL housings
     [-1, 1].forEach((side) => {
       bx(0.06, 0.08, 0.18, bodyDarkMat,
         2.32, 0.10, side * 0.78, 0, 0, 0, upperBodyGroup);
-      // Fog lamp reflector
+
       const fogRefl = mesh(
         new THREE.CircleGeometry(0.050, 12),
         headlightEmitMat,
@@ -816,7 +683,7 @@ export function createCar(parent, {
     });
   }
 
-  // 5.4  Rear haunches / rear fenders
+
   [-1, 1].forEach((side) => {
     const rRows = [
       [ [-0.90, 0.62, side * 0.56], [-0.90, 0.72, side * 0.76], [-0.90, 0.74, side * 0.95], [-0.90, 0.60, side * 1.04] ],
@@ -827,7 +694,7 @@ export function createCar(parent, {
     ];
     mesh(gridHullGeo(rRows), bodyMat, upperBodyGroup);
 
-    // Rear wheel arch lip
+
     const rArchCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-0.85, 0.42, side * 0.98),
       new THREE.Vector3(-1.10, 0.62, side * 1.06),
@@ -841,7 +708,7 @@ export function createCar(parent, {
     );
   });
 
-  // 5.5  Central body spine (roofline ridge)
+
   {
     const roofSpine = new THREE.Mesh(
       makeTube([
@@ -859,7 +726,6 @@ export function createCar(parent, {
     adopt(roofSpine, upperBodyGroup);
   }
 
-  // 5.6  Roof panel (proper shaped panel between pillars)
   {
     const roofRows = [
       [ [0.80, 0.72, -0.70], [0.80, 0.76,  0.00], [0.80, 0.72,  0.70] ],
@@ -871,7 +737,6 @@ export function createCar(parent, {
     ];
     mesh(gridHullGeo(roofRows), bodyMat, upperBodyGroup);
 
-    // Roof scoop / vent (Aventador centre vent on roof)
     const roofVent = bx(0.32, 0.03, 0.48, carbonMat,
       -0.20, 1.115, 0, 0, 0, 0, upperBodyGroup);
     for (let s = 0; s < 6; s++) {
@@ -880,7 +745,6 @@ export function createCar(parent, {
     }
   }
 
-  // 5.7  Rear deck + engine cover
   {
     const deckRows = [
       [ [-1.55, 0.96, -0.80], [-1.55, 1.00, 0.00], [-1.55, 0.96,  0.80] ],
@@ -890,15 +754,12 @@ export function createCar(parent, {
       [ [-2.30, 0.65, -0.78], [-2.30, 0.68, 0.00], [-2.30, 0.65,  0.78] ],
     ];
     mesh(gridHullGeo(deckRows), bodyMat, upperBodyGroup);
-
-    // Engine bay louver array (12 louvers)
     for (let i = 0; i < 12; i++) {
       const louver = bx(0.09, 0.028, 1.08, carbonMat,
         -1.58 + i * 0.075, 0.975 - i * 0.005, 0,
         -0.12, 0, 0, upperBodyGroup);
     }
 
-    // Rear glass surround frame
     const rFrameRows = [
       [ [-1.18, 0.82, -0.68], [-1.18, 0.82, 0.00], [-1.18, 0.82,  0.68] ],
       [ [-1.25, 0.95, -0.64], [-1.25, 0.98, 0.00], [-1.25, 0.95,  0.64] ],
@@ -908,7 +769,6 @@ export function createCar(parent, {
     mesh(gridHullGeo(rFrameRows), carbonMat, upperBodyGroup);
   }
 
-  // 5.8  Rear bumper / diffuser housing
   {
     const rearRows = [
       [ [-2.30, 0.65, -0.78], [-2.32, 0.38, -0.80], [-2.34, 0.12, -0.78] ],
@@ -917,19 +777,14 @@ export function createCar(parent, {
     ];
     mesh(gridHullGeo(rearRows), bodyMat, upperBodyGroup);
 
-    // Rear bumper lower closing panel
     bx(0.18, 0.54, 1.95, bodyMat, -2.34, 0.40, 0, 0, 0, 0, upperBodyGroup);
   }
 
-  /* ============================================================
-   * SECTION 6 — GLAZING (windshield, side windows, rear)
-   * ==========================================================*/
 
   const glazingGroup = new THREE.Group();
   glazingGroup.name = "glazing";
   car.add(glazingGroup);
 
-  // 6.1  Windshield — curved quad
   {
     const wsRows = [
       [ [1.06, 0.48, -0.70], [1.06, 0.48,  0.70] ],
@@ -939,7 +794,7 @@ export function createCar(parent, {
     ];
     mesh(gridHullGeo(wsRows), glassMat, glazingGroup);
 
-    // Windshield rubber seal
+
     const wsSeals = [
       [ [1.06, 0.48, -0.70], [0.90, 0.80, -0.64], [0.65, 1.00, -0.60], [0.45, 1.07, -0.56] ],
       [ [1.06, 0.48,  0.70], [0.90, 0.80,  0.64], [0.65, 1.00,  0.60], [0.45, 1.07,  0.56] ],
@@ -953,7 +808,7 @@ export function createCar(parent, {
     });
   }
 
-  // 6.2  Side windows (left and right)
+
   [-1, 1].forEach((side) => {
     const swRows = [
       [ [0.88, 0.52, side * 0.78], [0.88, 0.52, side * 0.90] ],
@@ -980,7 +835,6 @@ export function createCar(parent, {
     glazingGroup.add(wSeal);
   });
 
-  // 6.3  Rear engine glass (transparency shows V12)
   {
     const rgRows = [
       [ [-1.20, 0.84, -0.62], [-1.20, 0.84, 0.00], [-1.20, 0.84,  0.62] ],
@@ -991,16 +845,12 @@ export function createCar(parent, {
     mesh(gridHullGeo(rgRows), glassMat, glazingGroup);
   }
 
-  /* ============================================================
-   * SECTION 7 — SIDE INTAKES & DUCTS (Aventador signature)
-   * ==========================================================*/
 
   [-1, 1].forEach((side) => {
     const intakeGroup = new THREE.Group();
     intakeGroup.name = `intake_${side > 0 ? "R" : "L"}`;
     car.add(intakeGroup);
 
-    // 7.1  Outer scoop bodywork
     const scoopRows = [
       [ [-0.20, 0.52, side * 0.88], [-0.20, 0.62, side * 0.90], [-0.20, 0.68, side * 0.98] ],
       [ [-0.50, 0.52, side * 0.88], [-0.50, 0.62, side * 0.90], [-0.50, 0.68, side * 0.98] ],
@@ -1008,23 +858,18 @@ export function createCar(parent, {
       [ [-1.10, 0.50, side * 0.86], [-1.10, 0.58, side * 0.88], [-1.10, 0.62, side * 0.96] ],
     ];
     mesh(gridHullGeo(scoopRows), bodyMat, intakeGroup);
-
-    // 7.2  Inner intake mouth (black void with guiding vanes)
     const mouthBack = bx(0.85, 0.24, 0.04, bodyDarkMat,
       -0.62, 0.58, side * 0.96, 0, 0, 0, intakeGroup);
 
-    // 7.3  Intake guide vanes (9 vanes for high-detail)
     for (let v = 0; v < 9; v++) {
       bx(0.70, 0.016, 0.030, aluminiumMat,
         -0.62, 0.48 + v * 0.026, side * 0.955,
         0, 0, 0, intakeGroup);
     }
 
-    // 7.4  Vertical divider fin
     bx(0.80, 0.22, 0.016, carbonMat,
       -0.62, 0.58, side * 0.940, 0, 0, 0, intakeGroup);
 
-    // 7.5  Intake trim lip (chrome)
     const lipCurve = new THREE.Mesh(
       makeTube([
         [-0.18, 0.48, side * 0.88],
@@ -1037,7 +882,6 @@ export function createCar(parent, {
     );
     adopt(lipCurve, intakeGroup);
 
-    // 7.6  Supercharger / turbo inlet pipe (visible in engine bay)
     const inletPipe = new THREE.Mesh(
       makeTube([
         [-0.60, 0.55, side * 0.85],
@@ -1049,16 +893,12 @@ export function createCar(parent, {
     adopt(inletPipe, intakeGroup);
   });
 
-  /* ============================================================
-   * SECTION 8 — DOORS (scissor-door bodywork detail)
-   * ==========================================================*/
 
   [-1, 1].forEach((side) => {
     const doorGroup = new THREE.Group();
     doorGroup.name = `door_${side > 0 ? "R" : "L"}`;
     car.add(doorGroup);
 
-    // 8.1  Outer door skin (lofted)
     const dRows = [
       [ [ 0.85, 0.30, side * 0.94], [ 0.85, 0.55, side * 0.94], [ 0.85, 0.80, side * 0.90], [ 0.85, 1.00, side * 0.82] ],
       [ [ 0.50, 0.28, side * 0.96], [ 0.50, 0.54, side * 0.96], [ 0.50, 0.82, side * 0.90], [ 0.50, 1.02, side * 0.82] ],
@@ -1068,7 +908,6 @@ export function createCar(parent, {
     ];
     mesh(gridHullGeo(dRows), bodyMat, doorGroup);
 
-    // 8.2  Door crease line (character line)
     const creaseTube = new THREE.Mesh(
       makeTube([
         [ 0.82, 0.48, side * 0.962],
@@ -1080,8 +919,6 @@ export function createCar(parent, {
       bodyDarkMat
     );
     adopt(creaseTube, doorGroup);
-
-    // 8.3  Door handle (flush, body-colour with chrome accent)
     const handleG = new THREE.Group();
     handleG.position.set(0.08, 0.74, side * 0.975);
     doorGroup.add(handleG);
@@ -1089,7 +926,6 @@ export function createCar(parent, {
     bx(0.22, 0.038, 0.018, bodyMat,  0, 0, 0, 0, 0, 0, handleG);
     bx(0.18, 0.020, 0.025, chromeMat, 0, 0, 0, 0, 0, 0, handleG);
 
-    // 8.4  Door gap seals (top and bottom)
     [0.95, 0.22].forEach((y) => {
       const seal = new THREE.Mesh(
         makeTube([
@@ -1103,7 +939,6 @@ export function createCar(parent, {
       doorGroup.add(seal);
     });
 
-    // 8.5  Scissor hinge (visible from front angle)
     const hingeG = new THREE.Group();
     hingeG.position.set(0.86, 0.60, side * 0.88);
     doorGroup.add(hingeG);
@@ -1111,16 +946,11 @@ export function createCar(parent, {
     bx(0.08, 0.018, 0.06, aluminiumMat, -0.04, 0.04, 0, 0, 0, 0.4, hingeG);
   });
 
-  /* ============================================================
-   * SECTION 9 — MIRRORS (aerodynamic, camera-style)
-   * ==========================================================*/
-
   [-1, 1].forEach((side) => {
     const mirrorG = new THREE.Group();
     mirrorG.position.set(0.88, 1.00, side * 0.92);
     car.add(mirrorG);
 
-    // 9.1  Carbon mirror stalk
     const stalkMesh = new THREE.Mesh(
       makeTube([
         [0.00, 0.00, side * 0.00],
@@ -1132,15 +962,12 @@ export function createCar(parent, {
     );
     adopt(stalkMesh, mirrorG);
 
-    // 9.2  Mirror housing
     const housingRows = [
       [ [0.00, -0.04, side * 0.16], [0.00, 0.06, side * 0.16], [0.00, 0.10, side * 0.20] ],
       [ [0.08, -0.04, side * 0.17], [0.08, 0.06, side * 0.17], [0.08, 0.10, side * 0.21] ],
       [ [0.16, -0.04, side * 0.16], [0.16, 0.06, side * 0.16], [0.16, 0.10, side * 0.20] ],
     ];
-    mesh(gridHullGeo(housingRows), bodyMat, mirrorG);
-
-    // 9.3  Mirror face (chrome reflector)
+    mesh(gridHullGeo(housingRows), bodyMat, mirrorG)
     const mirrorFace = mesh(
       new THREE.PlaneGeometry(0.15, 0.08),
       chromeMat,
@@ -1150,27 +977,20 @@ export function createCar(parent, {
     mirrorFace.rotation.y = side < 0 ? 0 : Math.PI;
     mirrorFace.rotation.z = 0.06;
 
-    // 9.4  Camera module (modern supercar has camera mirrors)
     cyl(0.012, 0.012, 0.04, 8, bodyDarkMat,
       0.18, 0.02, side * 0.18, 0, 0, Math.PI / 2, mirrorG);
     cyl(0.008, 0.008, 0.01, 8, chromeMat,
       0.19, 0.02, side * 0.18, 0, 0, Math.PI / 2, mirrorG);
 
-    // 9.5  Turn signal in mirror
     const tsMesh = bx(0.05, 0.015, 0.06, drlMat,
       0.10, -0.032, side * 0.175, 0, 0, 0, mirrorG);
   });
-
-  /* ============================================================
-   * SECTION 10 — REAR WING (active, with actuator detail)
-   * ==========================================================*/
 
   const wingGroup = new THREE.Group();
   wingGroup.name = "rearWing";
   wingGroup.position.set(-1.98, 1.02, 0);
   car.add(wingGroup);
 
-  // 10.1  Main wing blade (aerofoil profile via loft)
   {
     const bladeTop = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-0.22, 0.05, -0.88),
@@ -1211,7 +1031,6 @@ export function createCar(parent, {
     mesh(gridHullGeo(wingBladeRows), carbonMat, wingGroup);
   }
 
-  // 10.2  Wing end plates
   [-1, 1].forEach((side) => {
     const ep = extrudedPolygon(
       [
@@ -1227,32 +1046,23 @@ export function createCar(parent, {
     adopt(ep, wingGroup);
   });
 
-  // 10.3  Wing hydraulic actuators (2)
   [-1, 1].forEach((side) => {
     const actG = new THREE.Group();
     actG.position.set(-0.05, 0, side * 0.40);
     wingGroup.add(actG);
 
-    // Cylinder
     cyl(0.018, 0.018, 0.30, 8, aluminiumMat,
       0, -0.16, 0, Math.PI / 2, 0, 0, actG);
-    // Rod
     cyl(0.010, 0.010, 0.18, 6, chromeMat,
       0, -0.28, 0, Math.PI / 2, 0, 0, actG);
   });
 
-  // 10.4  Secondary Gurney flap
   bx(0.015, 0.045, 1.78, carbonMat, 0.22, 0.02, 0, 0, 0, 0, wingGroup);
-
-  /* ============================================================
-   * SECTION 11 — REAR DIFFUSER (7-channel, highly detailed)
-   * ==========================================================*/
 
   const diffuserGroup = new THREE.Group();
   diffuserGroup.name = "diffuser";
   car.add(diffuserGroup);
 
-  // 11.1  Diffuser base plate
   {
     const diffRows = [
       [ [-1.70, 0.04, -0.84], [-1.70, 0.04, 0.00], [-1.70, 0.04,  0.84] ],
@@ -1264,19 +1074,16 @@ export function createCar(parent, {
     mesh(gridHullGeo(diffRows), carbonMat, diffuserGroup);
   }
 
-  // 11.2  Diffuser channels (7 fins)
   for (let i = 0; i < 7; i++) {
     const z = -0.72 + i * 0.24;
     const fin = bx(0.70, 0.13, 0.018, carbonMat,
       -2.03, 0.12, z, 0, 0, 0, diffuserGroup);
   }
 
-  // 11.3  Side diffuser fences
   [-1, 1].forEach((side) => {
     bx(0.65, 0.15, 0.014, carbonMat,
       -2.03, 0.12, side * 0.78, 0, 0, 0, diffuserGroup);
 
-    // Lower bumper under-edge
     const edge = new THREE.Mesh(
       makeTube([
         [-1.68, 0.04, side * 0.84],
@@ -1290,18 +1097,13 @@ export function createCar(parent, {
     adopt(edge, diffuserGroup);
   });
 
-  // 11.4  Rear lower bumper lip
   bx(0.12, 0.06, 1.95, carbonMat, -2.38, 0.08, 0, 0, 0, 0, diffuserGroup);
 
-  /* ============================================================
-   * SECTION 12 — EXHAUST SYSTEM (quad hexagonal titanium)
-   * ==========================================================*/
 
   const exhaustGroup = new THREE.Group();
   exhaustGroup.name = "exhaust";
   car.add(exhaustGroup);
 
-  // Hexagonal exhaust tips (4 outlets)
   const exhaustPositions = [
     { z: -0.36, twin: true },
     { z:  0.36, twin: true },
@@ -1310,18 +1112,15 @@ export function createCar(parent, {
     [-0.10, 0.10].forEach((dz) => {
       const finalZ = z + dz;
 
-      // Outer hex body
       const outerHex = cyl(0.082, 0.082, 0.24, 6,
         exhaustOuterMat, -2.43, 0.28, finalZ,
         Math.PI / 2, Math.PI / 6, 0, exhaustGroup);
 
-      // Inner dark void
       const innerHex = cyl(0.062, 0.062, 0.26, 6,
         exhaustInnerMat, -2.438, 0.28, finalZ,
         Math.PI / 2, Math.PI / 6, 0, exhaustGroup);
       innerHex.castShadow = false;
 
-      // Titanium heat-wrap look on pipe body
       const heatZone = cyl(0.084, 0.084, 0.12, 6,
         new THREE.MeshStandardMaterial({
           color: 0x4a3020, metalness: 0.9, roughness: 0.5,
@@ -1330,7 +1129,6 @@ export function createCar(parent, {
         -2.36, 0.28, finalZ,
         Math.PI / 2, Math.PI / 6, 0, exhaustGroup);
 
-      // Exhaust flow pipe (leading from engine)
       const pipe = new THREE.Mesh(
         makeTube([
           [-1.80, 0.28, finalZ],
@@ -1348,9 +1146,6 @@ export function createCar(parent, {
   bx(0.60, 0.03, 0.86, aluminiumMat,
     -2.12, 0.40, 0, 0, 0, 0, exhaustGroup);
 
-  /* ============================================================
-   * SECTION 13 — HEADLIGHTS (Y-shaped LED matrix)
-   * ==========================================================*/
 
   const headlights = [];
   const headlightGroups = [];
@@ -1362,7 +1157,6 @@ export function createCar(parent, {
     car.add(hlGroup);
     headlightGroups.push(hlGroup);
 
-    // 13.1  Housing (stepped, angular — Aventador style)
     const houseRows = [
       [ [0.00, -0.09, side * -0.18], [0.00, -0.09, side * 0.18] ],
       [ [0.00,  0.09, side * -0.20], [0.00,  0.09, side * 0.20] ],
@@ -1371,7 +1165,6 @@ export function createCar(parent, {
     ];
     mesh(gridHullGeo(houseRows), bodyDarkMat, hlGroup);
 
-    // 13.2  Outer lens (full cluster cover)
     const lensRows = [
       [ [0.02, -0.088, side * -0.178], [0.02, -0.088, side * 0.178] ],
       [ [0.02,  0.088, side * -0.198], [0.02,  0.088, side * 0.198] ],
@@ -1380,11 +1173,9 @@ export function createCar(parent, {
     ];
     mesh(gridHullGeo(lensRows), headlightLensMat, hlGroup);
 
-    // 13.3  Y-shaped DRL (3 arms of the Y)
-    // Vertical shaft
     const drlV = bx(0.04, 0.10, 0.018, drlMat,
       0.06, 0.00, side * -0.04, 0, 0, 0, hlGroup);
-    // Upper-left arm
+
     const drlUL = new THREE.Mesh(
       makeTube([
         [0.06,  0.02, side * -0.04],
@@ -1405,7 +1196,6 @@ export function createCar(parent, {
     );
     hlGroup.add(drlUR);
 
-    // 13.4  LED matrix — main low/high beam projectors (2 units)
     [-0.06, 0.06].forEach((dz) => {
       // Projector housing
       cyl(0.035, 0.035, 0.06, 12, bodyDarkMat,
@@ -1429,18 +1219,15 @@ export function createCar(parent, {
       emitter.rotation.y = Math.PI / 2;
     });
 
-    // 13.5  Chrome inner reflector bowl
     cyl(0.075, 0.055, 0.04, 16, chromeMat,
       0.055, -0.03, 0,
       Math.PI / 2, 0, 0, hlGroup);
 
-    // 13.6  Main point light
     const ptLight = new THREE.PointLight(0xfff6e0, lightsOn ? 3.0 : 0, 8, 1.8);
     ptLight.position.set(0.25, 0, 0);
     hlGroup.add(ptLight);
     headlights.push(ptLight);
 
-    // 13.7  Spot light for road cone
     const spot = new THREE.SpotLight(
       0xfff6e0, lightsOn ? 4.0 : 0, 22, Math.PI / 8, 0.35, 1.4
     );
@@ -1451,9 +1238,6 @@ export function createCar(parent, {
     headlights.push(spot);
   });
 
-  /* ============================================================
-   * SECTION 14 — TAILLIGHTS (Y-shaped LED, like real Aventador)
-   * ==========================================================*/
 
   const taillightMeshes = [];
 
@@ -1463,10 +1247,8 @@ export function createCar(parent, {
     tlGroup.position.set(-2.32, 0.52, side * 0.66);
     car.add(tlGroup);
 
-    // 14.1  Housing
     bx(0.10, 0.22, 0.44, bodyDarkMat, 0, 0, 0, 0, 0, 0, tlGroup);
 
-    // 14.2  Outer lens
     const tlLens = mesh(
       new THREE.BoxGeometry(0.025, 0.20, 0.42),
       taillightLensMat,
@@ -1474,8 +1256,6 @@ export function createCar(parent, {
     );
     tlLens.position.x = 0.062;
 
-    // 14.3  Y-shaped inner elements
-    // Bottom stem
     const stem = mesh(
       new THREE.BoxGeometry(0.035, 0.020, 0.18),
       taillightMat,
@@ -1483,8 +1263,6 @@ export function createCar(parent, {
     );
     stem.position.set(0.055, -0.06, 0);
     taillightMeshes.push(stem);
-
-    // Top-left branch
     const branchL = new THREE.Mesh(
       makeTube([
         [0.055, -0.01, side *  0.01],
@@ -1496,7 +1274,6 @@ export function createCar(parent, {
     tlGroup.add(branchL);
     taillightMeshes.push(branchL);
 
-    // Top-right branch
     const branchR = new THREE.Mesh(
       makeTube([
         [0.055, -0.01, side *  0.01],
@@ -1507,8 +1284,6 @@ export function createCar(parent, {
     );
     tlGroup.add(branchR);
     taillightMeshes.push(branchR);
-
-    // 14.4  Reverse light
     const revLight = mesh(
       new THREE.BoxGeometry(0.025, 0.05, 0.06),
       new THREE.MeshStandardMaterial({
@@ -1518,21 +1293,15 @@ export function createCar(parent, {
     );
     revLight.position.set(0.055, -0.07, side * -0.16);
 
-    // 14.5  Tail point light
     const tlPt = new THREE.PointLight(0xff1000, lightsOn ? 2.0 : 0, 4, 2);
     tlPt.position.set(0.3, 0, 0);
     tlGroup.add(tlPt);
   });
 
-  /* ============================================================
-   * SECTION 15 — INTERIOR (full cockpit)
-   * ==========================================================*/
-
   const interiorGroup = new THREE.Group();
   interiorGroup.name = "interior";
   car.add(interiorGroup);
 
-  // 15.1  Cockpit tub (alcantara-trimmed)
   {
     bx(2.10, 0.05, 1.52, alcantaraMat, 0.05, 0.48, 0, 0, 0, 0, interiorGroup); // floor
     bx(2.10, 0.55, 0.05, alcantaraMat, 0.05, 0.76, -0.74, 0, 0, 0, interiorGroup); // L wall
@@ -1545,7 +1314,6 @@ export function createCar(parent, {
     bx(0.05, 0.06, 0.08, chromeMat, 0.30, 0.63, 0, 0, 0, 0, interiorGroup);
   }
 
-  // 15.2  Dashboard (multi-zone)
   {
     const dashG = new THREE.Group();
     dashG.name = "dashboard";
@@ -1610,7 +1378,6 @@ export function createCar(parent, {
       0, 0.018, 0, 0, 0, 0, startG);
   }
 
-  // 15.3  Steering wheel (flat-bottom, F1-style)
   {
     const swG = new THREE.Group();
     swG.name = "steeringWheel";
@@ -1656,15 +1423,13 @@ export function createCar(parent, {
         0.01, 0.03, z, 0, 0, Math.PI / 2, swG);
     });
   }
-
-  // 15.4  Seats — bolstered racing buckets
   [rightHandDrive ? 0.42 : -0.42, rightHandDrive ? -0.42 : 0.42].forEach((z, i) => {
     const seatG = new THREE.Group();
     seatG.name = i === 0 ? "driverSeat" : "passengerSeat";
     seatG.position.set(0.05, 0.48, z);
     interiorGroup.add(seatG);
 
-    // Seat base (sculpted)
+    // Seat base 
     const baseRows = [
       [ [0.30, 0.04, -0.26], [0.30, 0.09, 0.00], [0.30, 0.04,  0.26] ],
       [ [0.00, 0.06, -0.26], [0.00, 0.10, 0.00], [0.00, 0.06,  0.26] ],
@@ -1681,7 +1446,6 @@ export function createCar(parent, {
     ];
     mesh(gridHullGeo(backRows), seatMat, seatG);
 
-    // Side bolsters (2 per seat)
     [-1, 1].forEach((bs) => {
       const bolsterRows = [
         [ [0.22, 0.04, bs * 0.22], [0.22, 0.06, bs * 0.26] ],
@@ -1698,7 +1462,6 @@ export function createCar(parent, {
     bx(0.16, 0.20, 0.34, seatMat,
       -0.31, 1.02, 0, 0, 0, 0, seatG); // outer wrap
 
-    // Contrast stitching lines (3 vertical lines on back)
     for (let sl = 0; sl < 3; sl++) {
       bx(0.015, 0.76, 0.006, stitchMat,
         -0.295, 0.46, -0.10 + sl * 0.10, 0, 0, 0, seatG);
@@ -1707,7 +1470,6 @@ export function createCar(parent, {
     bx(0.006, 0.015, 0.46, stitchMat,
       0.15, 0.092, 0, 0, 0, 0, seatG);
 
-    // 5-point harness guides
     [-1, 1].forEach((hs) => {
       bx(0.04, 0.28, 0.015, new THREE.MeshStandardMaterial({
         color: 0x880000, roughness: 0.8,
@@ -1715,7 +1477,6 @@ export function createCar(parent, {
     });
   });
 
-  // 15.5  Centre console (full detail)
   {
     const conG = new THREE.Group();
     conG.name = "centreConsole";
@@ -1759,8 +1520,6 @@ export function createCar(parent, {
     // USB / charging ports
     bx(0.02, 0.02, 0.04, bodyDarkMat, -0.30, 0.195, 0, 0, 0, 0, conG);
   }
-
-  // 15.6  Roll cage hints (visible above seats)
   {
     const cageG = new THREE.Group();
     interiorGroup.add(cageG);
@@ -1792,9 +1551,6 @@ export function createCar(parent, {
     });
   }
 
-  /* ============================================================
-   * SECTION 16 — ENGINE BAY (V12, visible through rear glass)
-   * ==========================================================*/
 
   const engineGroup = new THREE.Group();
   engineGroup.name = "engine";
